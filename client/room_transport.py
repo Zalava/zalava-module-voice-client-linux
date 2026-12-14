@@ -47,6 +47,8 @@ class RoomTransport:
                     raise PermissionError("room credential rejected")
                 if audio is None and response.status == 204:
                     return
+                if audio is not None and response.status == 204:
+                    return None
                 if audio is None or response.status != 200:
                     raise ConnectionError("room service unavailable")
                 if response.headers.get_content_type() not in self.AUDIO:

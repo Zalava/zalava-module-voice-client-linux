@@ -89,6 +89,12 @@ class LaptopClientLoop:
         if generation != self.audio.state.generation or self.audio.state.state is not State.PROCESSING:
             return
         reply = future.result()
+        if reply is None:
+            if not self.enabled():
+                self.audio.disconnect()
+                return
+            self.audio.silence(generation)
+            return
         if not reply:
             raise RuntimeError("empty speech reply")
         if not self.enabled():

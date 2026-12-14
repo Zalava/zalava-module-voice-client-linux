@@ -141,6 +141,11 @@ class AudioLoop:
             raise
         return self.state.generation
 
+    def silence(self, generation):
+        if self.state.silence(generation) is not None:
+            self._reset()
+            self._sync_capture()
+
     def playback_finished(self, generation, now):
         if self.state.playback_finished(generation, now) is None:
             return

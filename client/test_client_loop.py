@@ -86,6 +86,15 @@ class ClientLoopTest(unittest.TestCase):
         self.assertIs(self.audio.state.state, State.MUTED)
         self.assertFalse(self.capture.opened)
 
+    def test_silence_returns_to_wake_listening_without_playback(self):
+        self.start_turn()
+        self.executor.future.set_result(None)
+        self.capture.frames = [frame(0)]
+        self.client.step()
+        self.assertIs(self.audio.state.state, State.WAITING)
+        self.assertTrue(self.capture.opened)
+        self.assertEqual(self.player.played, [])
+
     def test_network_failure_disconnects_without_playback(self):
         self.start_turn()
         self.executor.future.set_exception(OSError("network failure"))

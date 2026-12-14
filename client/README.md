@@ -2,6 +2,8 @@
 
 This headless client waits for a local wake word, sends a bounded mono WAV to Zalava and plays the returned audio. It listens for a follow-up for five seconds after playback. It closes the microphone before upload and playback. The client keeps audio in memory. Review the retention policies of the speech providers separately.
 
+When the host reports that recognition detected no speech, the client quietly returns to wake-word listening.
+
 ## Authority and host setup
 
 Use a trusted HTTPS origin. The server must see a secure request. If terminating TLS at a proxy, accept forwarded transport headers only from the trusted proxy. Exclude authorization headers and request bodies from logs. Enable speech recognition with 16 kHz PCM WAV support and speech synthesis with a supported audio format. Select Spanish explicitly in the recognition provider for a Spanish-speaking room.

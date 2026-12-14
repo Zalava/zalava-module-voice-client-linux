@@ -46,6 +46,11 @@ class RoomTransportTest(unittest.TestCase):
         self.assertEqual(self.connection.request.call_count, 3)
         self.response.read.assert_not_called()
 
+    def test_silent_recognition_has_no_audio(self):
+        self.response.status = 204
+        self.assertIsNone(self.transport.turn(b"wav"))
+        self.response.read.assert_not_called()
+
     def test_only_complete_bounded_audio_can_play(self):
         self.response.status = 200
         self.response.headers.get_content_type.return_value = "audio/wav"
