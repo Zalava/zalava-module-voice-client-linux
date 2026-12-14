@@ -27,8 +27,8 @@ jobs:
         with:
           python-version: '3.14'
       - run: sudo apt-get update && sudo apt-get install -y libportaudio2 libsndfile1
-      - run: pip install --only-binary=:all: -r client/requirements.txt
-      - run: pip install --only-binary=:all: --no-deps openwakeword==0.6.0
+      - run: "pip install --only-binary=:all: -r client/requirements.txt"
+      - run: "pip install --only-binary=:all: --no-deps openwakeword==0.6.0"
       - run: python -B -m unittest discover -s client
       - uses: actions/upload-artifact@v4
         with:
