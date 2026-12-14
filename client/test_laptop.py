@@ -1,0 +1,81 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import Mock, patch
+
+from audio_loop import AudioLoop
+from client_loop import LaptopClientLoop
+from laptop import Endpoint, read_token, require_echo_nodes
+from test_audio_loop import Detector, Player, frame
+from test_client_loop import Capture
+from voice_state import State
+
+
+class EndpointTest(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.mode = Path(directory.name) / "mode"
+        self.device = Capture()
+        self.device.frames = [frame(0)] * 8
+        self.audio = AudioLoop(self.device, Player(self.device), Detector(), Detector())
+        self.transport = Mock()
+        self.routes = Mock()
+        self.client = LaptopClientLoop(self.audio, self.transport)
+        self.addCleanup(self.client.close)
+        self.now = 1
+        self.endpoint = Endpoint(self.client, self.mode, check_routes=self.routes, clock=lambda: self.now)
+
+    def test_explicit_enable_mute_and_restart(self):
+        self.endpoint.step()
+        self.assertFalse(self.device.opened)
+        self.mode.write_text("enabled")
+        self.endpoint.step()
+        self.assertTrue(self.device.opened)
+        self.mode.write_text("muted")
+        self.endpoint.step()
+        self.assertFalse(self.device.opened)
+        self.assertEqual(self.audio.state.state, State.MUTED)
+        self.client.close()
+        fresh = LaptopClientLoop(AudioLoop(self.device, Player(self.device), Detector(), Detector()),
+                                 self.transport)
+        self.addCleanup(fresh.close)
+        Endpoint(fresh, self.mode, check_routes=self.routes).step()
+        self.assertEqual(fresh.audio.state.state, State.MUTED)
+        self.transport.connect.assert_called_once()
+
+    def test_disconnected_retries_after_delay_without_resending_audio(self):
+        self.mode.write_text("enabled")
+        self.transport.connect.side_effect = [ConnectionError(), None]
+        self.endpoint.step()
+        self.endpoint.step()
+        self.assertFalse(self.device.opened)
+        self.now += 11
+        self.endpoint.step()
+        self.assertTrue(self.device.opened)
+        self.transport.turn.assert_not_called()
+
+    def test_missing_aec_and_muting_during_handshake_prevent_capture(self):
+        self.mode.write_text("enabled")
+        self.routes.side_effect = RuntimeError()
+        self.endpoint.step()
+        self.transport.connect.assert_not_called()
+        self.routes.side_effect = None
+        self.now += 11
+        self.transport.connect.side_effect = lambda: self.mode.write_text("muted")
+        self.endpoint.step()
+        self.assertFalse(self.device.opened)
+
+    def test_credential_permissions(self):
+        self.mode.write_text("x" * 43)
+        self.mode.chmod(0o644)
+        with self.assertRaises(PermissionError):
+            read_token(self.mode)
+        self.mode.chmod(0o600)
+        self.assertEqual(read_token(self.mode), "x" * 43)
+
+    @patch("laptop.subprocess.run")
+    def test_missing_echo_nodes_fail_closed(self, run):
+        run.return_value.stdout = b"[]"
+        with self.assertRaises(RuntimeError):
+            require_echo_nodes()

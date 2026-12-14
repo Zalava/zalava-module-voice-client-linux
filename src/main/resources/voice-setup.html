@@ -1,0 +1,43 @@
+<header class="dashboard-heading">
+  <h1 class="title is-2">Linux voice setup</h1>
+  <p>Install the Linux voice client on the computer with the microphone and speakers. Then pair it with a room below.</p>
+</header>
+<section class="box">
+  <h2 class="title is-4">Room</h2>
+  <p id="voice-status" class="mb-4" role="status">Loading rooms…</p>
+  <div id="voice-rooms"></div>
+  <div class="field">
+  <label class="label" for="voice-location">Where will the client run?</label>
+  <div class="select"><select id="voice-location">
+    <option value="same">On the Zalava computer</option>
+    <option value="remote">On another Linux computer</option>
+  </select></div>
+  <p id="voice-location-help" class="help"></p>
+  </div>
+  <div class="field">
+  <label class="label" for="voice-origin">HTTPS address the client can reach</label>
+  <input class="input" type="url" id="voice-origin" required>
+  <p class="help">Use an address whose TLS certificate the client trusts. A remote computer must be able to reach it.</p>
+  </div>
+  <form id="voice-pair">
+    <div class="field">
+    <label class="label" for="voice-room">Room name</label>
+    <input class="input" id="voice-room" required pattern="[a-z0-9][a-z0-9_-]{0,62}" autocomplete="off">
+    </div>
+    <div class="field">
+    <label class="label" for="voice-revision">Current revision</label>
+    <input class="input" id="voice-revision" type="number" min="0" value="0" required>
+    </div>
+    <p class="mb-2">Select the commands this room may use. Review each target and action. Anyone near the microphone can use them.</p>
+    <fieldset id="voice-commands"></fieldset>
+    <p class="mb-3">Issuing a credential for an existing room invalidates its previous credential.</p>
+    <button class="button is-primary" type="submit">Issue or rotate credential</button>
+  </form>
+  <div id="voice-result" class="mt-4" hidden>
+    <p>Save this credential in the client credential file. It is shown only once.</p>
+    <textarea id="voice-token" class="textarea" readonly aria-label="Room credential"></textarea>
+    <p>Save the following settings in the client endpoint.env file.</p>
+    <pre id="voice-endpoint"></pre>
+  </div>
+</section>
+<script src="/apps/zalava-module-voice-client-linux/voice-setup/setup.js" defer></script>
