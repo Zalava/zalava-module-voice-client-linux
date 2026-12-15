@@ -1,0 +1,20 @@
+[Unit]
+Description=Zalava room voice
+After=pipewire.service pipewire-pulse.service wireplumber.service
+Wants=pipewire.service pipewire-pulse.service wireplumber.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/zalava-voice
+EnvironmentFile=%h/.config/zalava-voice/endpoint.env
+ExecStart=%h/.local/share/zalava-voice/venv/bin/python -B laptop.py --origin ${ORIGIN} --room ${ROOM} --credential %h/.config/zalava-voice/token --control %h/.config/zalava-voice/mode --wake models/wake.onnx --mel models/melspectrogram.onnx --embedding models/embedding_model.onnx --vad models/silero.onnx
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=10
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target

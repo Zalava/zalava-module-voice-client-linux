@@ -1,0 +1,31 @@
+name: Verify module
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew check
+      - run: ./gradlew linuxClientArchive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: sudo apt-get update && sudo apt-get install -y libportaudio2 libsndfile1
+      - run: "pip install --only-binary=:all: -r client/requirements.txt"
+      - run: "pip install --only-binary=:all: --no-deps openwakeword==0.6.0"
+      - run: python -B -m unittest discover -s client
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verification-reports
+          path: build/reports/

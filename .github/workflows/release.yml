@@ -1,0 +1,76 @@
+name: Release Linux voice client
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require release commit on public main
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor HEAD origin/main
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew check linuxClientArchive
+        env:
+          CI_COMMIT_TAG: ${{ github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: sudo apt-get update && sudo apt-get install -y libportaudio2 libsndfile1
+      - run: "pip install --only-binary=:all: -r client/requirements.txt"
+      - run: "pip install --only-binary=:all: --no-deps openwakeword==0.6.0"
+      - run: python -B -m unittest discover -s client
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-module
+          path: build/libs/zalava-module-voice-client-linux-*.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-linux-client
+          path: build/distributions/zalava-voice-client-linux-*.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verification-reports
+          path: build/reports/
+  release:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-module
+          path: artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-linux-client
+          path: artifacts
+      - run: cd artifacts && sha256sum *.jar *.zip > zalava-module-voice-client-linux.sha256
+      - uses: softprops/action-gh-release@v2
+        with:
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          files: |
+            artifacts/*.jar
+            artifacts/*.zip
+            artifacts/zalava-module-voice-client-linux.sha256
+
+  index-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: release
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/release-index.yml

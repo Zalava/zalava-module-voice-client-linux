@@ -1,0 +1,75 @@
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath 'org.yaml:snakeyaml:2.5' }
+}
+
+plugins {
+    id 'java-library'
+    id 'jacoco'
+    id 'com.diffplug.spotless' version '7.2.1'
+}
+
+group = 'org.zalava.modules'
+def metadata = new org.yaml.snakeyaml.Yaml().load(file('module-metadata.yaml').getText('UTF-8'))
+version = metadata.modules[0].version
+def releaseTag = System.getenv('CI_COMMIT_TAG')
+if (releaseTag != null && (releaseTag != "v${version}" || !(releaseTag ==~ /v\d+\.\d+\.\d+(-alpha\.\d+)?/))) {
+    throw new GradleException('Release tag must match the metadata version')
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(25) }
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://zalava.github.io/zalava-maven' }
+}
+
+dependencies {
+    compileOnly 'org.zalava:module-api:0.1.0-alpha.9'
+    testImplementation 'org.zalava:module-api:0.1.0-alpha.9'
+    testImplementation 'org.zalava:module-api-test:0.1.0-alpha.9'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.12.2'
+    testImplementation 'org.assertj:assertj-core:3.27.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach { options.release = 25 }
+tasks.named('jar') {
+    from('module-metadata.yaml')
+    manifest { attributes('Implementation-Version': project.version) }
+}
+tasks.named('processResources') {
+    inputs.property('moduleVersion', project.version)
+    filesMatching('module.properties') { expand(moduleVersion: project.version) }
+}
+tasks.named('test') {
+    useJUnitPlatform()
+    dependsOn tasks.named('jar')
+    inputs.file(tasks.named('jar').flatMap { it.archiveFile })
+    doFirst {
+        systemProperty 'module.artifact', tasks.named('jar').get().archiveFile.get().asFile.absolutePath
+        systemProperty 'module.version', project.version
+    }
+    classpath = files(sourceSets.test.output, configurations.testRuntimeClasspath)
+}
+
+spotless { java { target 'src/**/*.java'; googleJavaFormat('1.36.1') } }
+jacoco { toolVersion = '0.8.14' }
+tasks.named('jacocoTestCoverageVerification') {
+    violationRules {
+        rule {
+            limit { counter = 'LINE'; minimum = 0.90 }
+            limit { counter = 'BRANCH'; minimum = 0.74 }
+        }
+    }
+}
+tasks.named('check') { dependsOn tasks.named('jacocoTestCoverageVerification') }
+tasks.named('jacocoTestCoverageVerification') { dependsOn tasks.named('test') }
+
+tasks.register('linuxClientArchive', Zip) {
+    archiveBaseName = 'zalava-voice-client-linux'
+    from('client') { exclude '.gitignore', '__pycache__/**', 'venv/**' }
+    into('zalava-voice-client-linux')
+}
