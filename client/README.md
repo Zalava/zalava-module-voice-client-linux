@@ -4,6 +4,48 @@ This headless client waits for a local wake word, sends a bounded mono WAV to Za
 
 When the host reports that recognition detected no speech, the client quietly returns to wake-word listening.
 
+## Guided setup
+
+Install the OS audio prerequisites listed below, then extract the released ZIP.
+From the extracted directory, run:
+
+```sh
+python3 setup.py install --accept-model-license
+```
+
+This installs the client in `~/.local/share/zalava-voice`, creates its virtual
+environment, downloads checksum-verified ONNX models, and installs the user
+service. The included **Hey Jarvis** wake-word model is for noncommercial use;
+review [the openWakeWord model license](https://github.com/dscripka/openWakeWord#license)
+before accepting it. The installer will not overwrite an existing client. To
+add this setup command to an existing installation of this same client version,
+copy `setup.py` from the extracted archive into that client directory and run
+it there; existing models, credentials and listening mode are preserved.
+
+Create a room credential in Apps → Linux Voice over HTTPS. Pair without putting
+it in shell history; the prompt hides what you type:
+
+```sh
+cd ~/.local/share/zalava-voice
+python3 setup.py pair --origin https://localhost:8080 --room living-room --certificate ~/.config/zalava-development/voice-https/server.crt
+python3 setup.py audio --restart
+python3 setup.py start
+python3 setup.py enable
+```
+
+The certificate argument above is for the local test setup. For an HTTPS server
+whose certificate is already trusted by the system, omit `--certificate`;
+for another Linux computer, use the actual trusted HTTPS origin and certificate
+as applicable. `audio --restart` briefly interrupts audio; run `audio` without
+the flag to install the configuration and restart the audio session later.
+The room starts disabled unless an existing mode is already configured.
+
+After credential rotation, run `pair` again and restart the service when
+prompted. Use `python3 setup.py mute`, `enable`, `disable`, and `status` for
+normal controls. `status` displays the service journal; no credential is shown.
+Model downloads are pinned and checked before installation. Custom wake-word
+models are not replaced; the installer stops if a file has different contents.
+
 ## Authority and host setup
 
 Use a trusted HTTPS origin. The server must see a secure request. If terminating TLS at a proxy, accept forwarded transport headers only from the trusted proxy. Exclude authorization headers and request bodies from logs. Enable speech recognition with 16 kHz PCM WAV support and speech synthesis with a supported audio format. English is the default room language. For Spanish, set `agent.voice.room-language=es` on the host and select `es` in the recognition provider.
