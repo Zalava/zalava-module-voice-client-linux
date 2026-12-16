@@ -103,6 +103,17 @@ Copy `zalava-aec.conf` into `~/.config/pipewire/pipewire.conf.d/` and reload the
 
 Create a private directory `~/.config/zalava-voice` with mode 0700. Write `ORIGIN=https://your-host` and `ROOM=living-room` on separate lines in `endpoint.env`. Store the bearer value alone in `token` with mode 0600. Keep it out of shell history. Install `zalava-voice.service` in `~/.config/systemd/user/`, reload the user service manager and enable the unit for unattended startup. Restart it after replacing a token.
 
+## Wake sensitivity
+
+The wake detector defaults to a score threshold of 0.5. If it often misses the
+wake phrase, use `python3 setup.py sensitivity 0.15` to save a lower threshold,
+then restart the user service. Values must be greater than zero and at most one.
+A lower threshold can increase unintended activations: any captured utterance is
+sent to the configured recognition provider. Test both successful wakes and false
+activations in the intended environment before leaving the client unattended.
+Use `python3 setup.py sensitivity 0.5` and restart to restore the default.
+The setting is kept separately from the room credential and survives pairing.
+
 ## Controls and checks
 
 The mode file persists across restarts. A missing, invalid or unreadable mode disables capture. The following commands show each control separately.

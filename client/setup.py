@@ -4,6 +4,7 @@
 import argparse
 import getpass
 import hashlib
+import math
 import os
 from pathlib import Path
 import shutil
@@ -144,6 +145,8 @@ def main():
     pairing.add_argument("--certificate", help="trusted server certificate for a private HTTPS endpoint")
     audio_parser = sub.add_parser("audio", help="install echo-cancellation configuration")
     audio_parser.add_argument("--restart", action="store_true", help="restart audio services now")
+    sensitivity = sub.add_parser("sensitivity", help="set the wake detection threshold")
+    sensitivity.add_argument("threshold", type=float)
     for name in ("enable", "mute", "disable", "start", "status"):
         sub.add_parser(name)
     args = parser.parse_args()
@@ -157,6 +160,11 @@ def main():
             pair(args.origin, args.room, args.certificate, token)
         elif args.action == "audio":
             audio(args.restart)
+        elif args.action == "sensitivity":
+            if not math.isfinite(args.threshold) or not 0 < args.threshold <= 1:
+                raise ValueError("wake threshold must be greater than zero and at most one")
+            private_write(CONFIG / "wake-threshold", str(args.threshold) + "\n")
+            print("Wake threshold saved. Restart the service to apply it.")
         elif args.action == "start":
             run("systemctl", "--user", "enable", "--now", "zalava-voice.service")
         elif args.action == "status":
