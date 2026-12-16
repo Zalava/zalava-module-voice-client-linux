@@ -67,6 +67,17 @@ class GuidedSetupTest(unittest.TestCase):
             run.assert_not_called()
             self.assertEqual("custom", self.audio.read_text())
 
+    def test_sensitivity_persists_without_touching_pairing(self):
+        self.config.mkdir()
+        (self.config / "token").write_text("preserved")
+        with patch("sys.argv", ["setup.py", "sensitivity", "0.15"]):
+            self.assertEqual(0, setup.main())
+        self.assertEqual("0.15\n", (self.config / "wake-threshold").read_text())
+        self.assertEqual("preserved", (self.config / "token").read_text())
+        with patch("sys.argv", ["setup.py", "sensitivity", "nan"]):
+            self.assertEqual(1, setup.main())
+        self.assertEqual("0.15\n", (self.config / "wake-threshold").read_text())
+
     def test_install_can_resume_and_preserves_existing_mode(self):
         source = self.root / "archive"
         source.mkdir()

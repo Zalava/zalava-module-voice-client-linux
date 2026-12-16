@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import signal
@@ -87,9 +88,21 @@ class Endpoint:
             self.previous = current
 
 
+def read_wake_threshold(path):
+    try:
+        value = path.read_text(encoding="ascii").strip()
+    except FileNotFoundError:
+        return 0.5
+    score = float(value)
+    if not math.isfinite(score) or not 0 < score <= 1:
+        raise ValueError("wake threshold must be greater than zero and at most one")
+    return score
+
+
 def build_client(args):
+    threshold = read_wake_threshold(args.control.with_name("wake-threshold"))
     transport = RoomTransport(args.origin, args.room, read_token(args.credential))
-    wake = OpenWakeWord.from_file(args.wake, melspectrogram=args.mel, embedding=args.embedding)
+    wake = OpenWakeWord.from_file(args.wake, melspectrogram=args.mel, embedding=args.embedding, threshold=threshold)
     vad = SileroVad.from_file(args.vad)
     os.environ["ALSA_CONFIG_PATH"] = str(Path(__file__).with_name("alsa.conf").resolve())
     os.environ.pop("PIPEWIRE_NODE", None)
