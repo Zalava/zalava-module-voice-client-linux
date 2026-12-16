@@ -6,9 +6,9 @@ When the host reports that recognition detected no speech, the client quietly re
 
 ## Authority and host setup
 
-Use a trusted HTTPS origin. The server must see a secure request. If terminating TLS at a proxy, accept forwarded transport headers only from the trusted proxy. Exclude authorization headers and request bodies from logs. Enable speech recognition with 16 kHz PCM WAV support and speech synthesis with a supported audio format. Select Spanish explicitly in the recognition provider for a Spanish-speaking room.
+Use a trusted HTTPS origin. The server must see a secure request. If terminating TLS at a proxy, accept forwarded transport headers only from the trusted proxy. Exclude authorization headers and request bodies from logs. Enable speech recognition with 16 kHz PCM WAV support and speech synthesis with a supported audio format. English is the default room language. For Spanish, set `agent.voice.room-language=es` on the host and select `es` in the recognition provider.
 
-The device has no personal conversation, knowledge or approval rights. It can respond to “Hola” and configured phrases. Unmatched requests get a Spanish refusal. There is no general chat fallback. Anyone within earshot can trigger an enabled command. A wake word does not identify a speaker.
+The device has no personal conversation, knowledge or approval rights. It can respond to “Hello” or “Hola” and configured phrases. Unmatched requests receive a refusal in the configured room language. There is no general chat fallback. Anyone within earshot can trigger an enabled command. A wake word does not identify a speaker.
 
 The operator defines named commands in host configuration. The default set is empty. Review the provider, operation and exact arguments against the installed module before granting access. The examples below use illustrative identifiers. Use only a specific safe device action or a dedicated shared-list addition. Never map a command to a sensitive operation, a generic executor, a private resource or a field that accepts arbitrary targets. The host cannot infer safety from a third-party tool name.
 
@@ -18,14 +18,14 @@ agent:
     room-commands:
       lamp-on:
         kind: DEVICE
-        phrase: enciende la luz del salón
+        phrase: turn on the living room light
         provider: example-device-provider
         operation: turn_on
         fixed:
           target: living_room_lamp
       add-item:
         kind: SHARED_LIST_ADD
-        phrase: añade a la lista
+        phrase: add to the shopping list
         provider: example-household-provider
         operation: add
         item-field: name
