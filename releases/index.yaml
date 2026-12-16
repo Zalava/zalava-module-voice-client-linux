@@ -3,6 +3,32 @@
   "moduleId": "zalava-module-voice-client-linux",
   "releases": [
     {
+      "version": "0.1.0-alpha.2",
+      "releaseTag": "v0.1.0-alpha.2",
+      "artifact": {
+        "groupId": "org.zalava.modules",
+        "artifactId": "zalava-module-voice-client-linux",
+        "version": "0.1.0-alpha.2",
+        "sha256": "5ea8f0d3de289fef117111d113fe9375b9e12752847848e90da86174b97028d9",
+        "type": "github-release-assets",
+        "repositoryUri": "https://github.com/Zalava/zalava-module-voice-client-linux",
+        "releaseTag": "v0.1.0-alpha.2",
+        "assetName": "zalava-module-voice-client-linux-0.1.0-alpha.2.jar"
+      },
+      "artifactBundle": false,
+      "source": {
+        "repository": "https://github.com/Zalava/zalava-module-voice-client-linux.git",
+        "revision": "1d5c08224ead0c76b64862cd41b89b6a1d618877",
+        "license": "Apache-2.0"
+      },
+      "compatibility": {
+        "zalavaRuntime": ">=1.0.0 <2.0.0"
+      },
+      "security": {
+        "permissions": []
+      }
+    },
+    {
       "version": "0.1.0-alpha.1",
       "releaseTag": "v0.1.0-alpha.1",
       "artifact": {
