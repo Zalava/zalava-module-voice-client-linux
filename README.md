@@ -16,9 +16,8 @@ Build the module JAR and client archive using Java 25.
 
 The JAR is in `build/libs/` and the manually installable archive is in
 `build/distributions/`. Extract the archive on the Linux computer and follow
-its [client instructions](client/README.md), including model files, audio
-dependencies, trusted HTTPS, service setup and physical microphone and speaker
-checks. Install the module JAR in Zalava and open Apps → Linux Voice to create
+its [guided client setup](client/README.md), including audio dependencies,
+trusted HTTPS, room pairing and physical microphone and speaker checks. Install the module JAR in Zalava and open Apps → Linux Voice to create
 the room credential and endpoint settings. Treat the credential as a password.
 
 The wake-word and voice-activity models execute locally. The client sends a
