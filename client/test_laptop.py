@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 from audio_loop import AudioLoop
 from client_loop import LaptopClientLoop
-from laptop import Endpoint, build_client, read_token, require_echo_nodes
+from laptop import Endpoint, build_client, read_token, read_wake_threshold, require_echo_nodes
 from test_audio_loop import Detector, Player, frame
 from test_client_loop import Capture
 from voice_state import State
@@ -66,6 +66,35 @@ class EndpointTest(unittest.TestCase):
         self.transport.connect.side_effect = lambda: self.mode.write_text("muted")
         self.endpoint.step()
         self.assertFalse(self.device.opened)
+
+    def test_wake_threshold_defaults_and_rejects_invalid_values(self):
+        path = self.mode.with_name("wake-threshold")
+        self.assertEqual(0.5, read_wake_threshold(path))
+        path.write_text("0.15\n")
+        self.assertEqual(0.15, read_wake_threshold(path))
+        for invalid in ("nan", "inf", "0", "-0.1", "1.1", "not-a-number"):
+            with self.subTest(invalid=invalid):
+                path.write_text(invalid)
+                with self.assertRaises(ValueError):
+                    read_wake_threshold(path)
+
+    def test_client_applies_saved_wake_threshold(self):
+        self.mode.with_name("wake-threshold").write_text("0.15")
+        credential = self.mode.with_name("token")
+        credential.write_text("x" * 43)
+        credential.chmod(0o600)
+        args = SimpleNamespace(origin="https://localhost", room="test", credential=credential,
+                               control=self.mode, wake=Path("wake"), mel=Path("mel"),
+                               embedding=Path("embedding"), vad=Path("vad"))
+        with (patch("laptop.OpenWakeWord.from_file") as wake,
+              patch("laptop.SileroVad.from_file"), patch("laptop.SoundDeviceCapture"),
+              patch("laptop.SoundDevicePlayer")):
+            client = build_client(args)
+            self.addCleanup(client.close)
+            self.assertEqual(0.15, wake.call_args.kwargs["threshold"])
+            override = build_client(SimpleNamespace(**vars(args), wake_threshold=0.25))
+            self.addCleanup(override.close)
+            self.assertEqual(0.25, wake.call_args.kwargs["threshold"])
 
     def test_credential_permissions(self):
         self.mode.write_text("x" * 43)

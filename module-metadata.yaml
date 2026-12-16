@@ -1,14 +1,14 @@
 schemaVersion: 1
 modules:
   - moduleId: zalava-module-voice-client-linux
-    version: 0.1.0-alpha.2
+    version: 0.1.0-alpha.3
     displayName: Linux Voice Client
     description: Configure a restricted room voice endpoint and install its Linux client.
     supportUrl: https://github.com/Zalava/zalava-module-voice-client-linux
     artifact:
       groupId: org.zalava.modules
       artifactId: zalava-module-voice-client-linux
-      version: 0.1.0-alpha.2
+      version: 0.1.0-alpha.3
     source:
       repository: https://github.com/Zalava/zalava-module-voice-client-linux.git
       license: Apache-2.0

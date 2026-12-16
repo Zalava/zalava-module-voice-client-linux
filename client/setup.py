@@ -181,6 +181,8 @@ def main():
     diag.add_argument("--wake-threshold", type=float, default=0.5)
     diag.add_argument("--vad-threshold", type=float, default=0.5)
     diag.add_argument("--json", action="store_true")
+    sensitivity = sub.add_parser("sensitivity", help="set the wake detection threshold")
+    sensitivity.add_argument("threshold", type=float)
     for name in ("enable", "mute", "disable", "start", "status"):
         sub.add_parser(name)
     args = parser.parse_args()
@@ -196,6 +198,11 @@ def main():
             audio(args.restart)
         elif args.action == "diagnose":
             diagnose(args.seconds, args.graph_only, args.wake_threshold, args.vad_threshold, args.json)
+        elif args.action == "sensitivity":
+            if not math.isfinite(args.threshold) or not 0 < args.threshold <= 1:
+                raise ValueError("wake threshold must be greater than zero and at most one")
+            private_write(CONFIG / "wake-threshold", str(args.threshold) + "\n")
+            print("Wake threshold saved. Restart the service to apply it.")
         elif args.action == "start":
             run("systemctl", "--user", "enable", "--now", "zalava-voice.service")
         elif args.action == "status":
