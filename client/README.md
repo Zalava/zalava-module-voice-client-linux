@@ -18,14 +18,14 @@ agent:
     room-commands:
       lamp-on:
         kind: DEVICE
-        phrase: enciende la luz del salón
+        phrase: turn on the living room light
         provider: example-device-provider
         operation: turn_on
         fixed:
           target: living_room_lamp
       add-item:
         kind: SHARED_LIST_ADD
-        phrase: añade a la lista
+        phrase: add to the shopping list
         provider: example-household-provider
         operation: add
         item-field: name
