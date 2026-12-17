@@ -26,7 +26,24 @@ class RoomTransportTest(unittest.TestCase):
         self.assertEqual(self.transport.turn(b"wav"), b"audio")
         self.connection.request.assert_called_with("POST", "/api/voice/room/turn", body=b"wav",
                                                    headers={**headers, "Content-Type": "audio/wav"})
-        self.assertEqual(self.connection.close.call_count, 2)
+        self.assertEqual(self.connection.close.call_count, 0)
+        self.transport.close()
+        self.assertEqual(self.connection.close.call_count, 1)
+
+    def test_reuses_keep_alive_and_reconnects_once_on_stale_socket(self):
+        from http.client import RemoteDisconnected
+
+        self.response.status = 204
+        self.transport.connect()
+        self.factory.assert_called_once()
+        self.response.status = 200
+        self.response.headers.get_content_type.return_value = "audio/wav"
+        self.response.length = 5
+        self.response.read.return_value = b"audio"
+        self.connection.request.side_effect = [RemoteDisconnected("closed"), None]
+        self.assertEqual(self.transport.turn(b"wav"), b"audio")
+        self.assertEqual(self.factory.call_count, 2)
+        self.assertEqual(self.connection.close.call_count, 1)
 
     def test_rejects_bad_origin_credentials_and_oversized_input_before_io(self):
         for origin in ("http://host", "https://user@host", "https://host/path", "https://host?q=x"):

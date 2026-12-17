@@ -2,6 +2,7 @@ from concurrent.futures import Future
 import unittest
 
 from audio_loop import AudioLoop
+from capture import CaptureOverflowError
 from client_loop import LaptopClientLoop
 from test_audio_loop import Detector, Device, Player, frame
 from voice_state import State
@@ -133,6 +134,24 @@ class ClientLoopTest(unittest.TestCase):
         self.assertIs(self.audio.state.state, State.DISCONNECTED)
         self.assertFalse(self.capture.opened)
         self.assertEqual(self.client.error, "PermissionError")
+
+    def test_capture_overflow_recovers_without_disconnecting_room(self):
+        self.capture.frames = [frame(1), frame(2)]
+        self.client.command("enable")
+        self.client.command("connect")
+        self.client.step()
+        self.client.step()
+
+        def overflow():
+            self.capture.close()
+            raise CaptureOverflowError("overflow")
+
+        self.capture.read = overflow
+        self.client.step()
+        self.assertIsNone(self.client.error)
+        self.assertTrue(self.audio.state.connected)
+        self.assertIs(self.audio.state.state, State.WAITING)
+        self.assertTrue(self.capture.opened)
 
 
 if __name__ == "__main__":

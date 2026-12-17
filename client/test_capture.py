@@ -1,6 +1,6 @@
 import unittest
 
-from capture import SoundDeviceCapture
+from capture import CaptureOverflowError, SoundDeviceCapture
 
 
 class Stream:
@@ -51,7 +51,7 @@ class CaptureTest(unittest.TestCase):
         capture = SoundDeviceCapture("source", sounddevice)
         capture.open()
         sounddevice.stream.overflow = True
-        with self.assertRaises(RuntimeError):
+        with self.assertRaises(CaptureOverflowError):
             capture.read()
         self.assertTrue(sounddevice.stream.closed)
 
