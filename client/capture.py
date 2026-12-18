@@ -3,6 +3,10 @@
 from audio_loop import FRAME_SAMPLES, SAMPLE_RATE
 
 
+class CaptureOverflowError(RuntimeError):
+    """Raised when PortAudio reports dropped samples and closes the active stream."""
+
+
 class SoundDeviceCapture:
     def __init__(self, device, sounddevice=None):
         if device is None or isinstance(device, str) and not device.strip():
@@ -33,7 +37,7 @@ class SoundDeviceCapture:
         data, overflowed = self._stream.read(FRAME_SAMPLES)
         if overflowed:
             self.close()
-            raise RuntimeError("microphone overflow; discarded incomplete audio")
+            raise CaptureOverflowError("microphone overflow; discarded incomplete audio")
         return bytes(data)
 
     def close(self):

@@ -126,6 +126,10 @@ class VoiceState:
             return None
         return self._transition(State.WAITING)
 
+    def abort_utterance(self):
+        if self.state in (State.LISTENING, State.FOLLOW_UP):
+            self._transition(State.WAITING)
+
     def playback_finished(self, generation, now):
         if generation != self.generation or self.state is not State.SPEAKING:
             return None

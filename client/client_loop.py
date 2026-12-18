@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from queue import Empty, SimpleQueue
 from time import monotonic
 
+from capture import CaptureOverflowError
 from voice_state import State
 
 
@@ -58,6 +59,11 @@ class LaptopClientLoop:
                         self.audio.disconnect()
                         return
                     self._future = self.executor.submit(self.transport.turn, turn.audio_wav)
+        except CaptureOverflowError:
+            if self.enabled() and self.audio.state.connected:
+                self.audio.recover_overflow()
+            else:
+                self.audio.disconnect()
         except Exception as error:
             self.error = type(error).__name__
             self.audio.disconnect()
@@ -66,6 +72,8 @@ class LaptopClientLoop:
         self.audio.disable()
         if self._future is not None:
             self._future.cancel()
+        if hasattr(self.transport, "close"):
+            self.transport.close()
         self.executor.shutdown(wait=False, cancel_futures=True)
 
     def _commands(self):

@@ -34,19 +34,23 @@ class AudioLoop:
     Upload is the caller's responsibility and may begin only with CapturedTurn.
     """
 
-    def __init__(self, capture, player, wake, vad, *, silence_frames=5, state=None):
+    def __init__(self, capture, player, wake, vad, *, silence_frames=5, min_speech_frames=1, state=None):
         if silence_frames < 1:
             raise ValueError("silence_frames must be positive")
+        if min_speech_frames < 1:
+            raise ValueError("min_speech_frames must be positive")
         self.capture = capture
         self.player = player
         self.wake_detector = wake
         self.vad = vad
         self.silence_frames = silence_frames
+        self.min_speech_frames = min_speech_frames
         self.state = state or VoiceState()
         self._capture_open = False
         self._frames = []
         self._pre_roll = deque(maxlen=2)
         self._silence = 0
+        self._speech_frames = 0
 
     def connect(self):
         self.state.reconnect()
@@ -106,6 +110,7 @@ class AudioLoop:
             self._frames = list(self._pre_roll)
             self._pre_roll.clear()
             self._silence = 0
+            self._speech_frames = 1
             return None
         self._frames.append(bytes(pcm))
         # Also bound memory if a broken clock or capture device supplies frames
@@ -116,8 +121,17 @@ class AudioLoop:
             self._reset()
             self._sync_capture()
             return None
-        self._silence = 0 if speech else self._silence + 1
+        if speech:
+            self._speech_frames += 1
+            self._silence = 0
+        else:
+            self._silence += 1
         if self._silence < self.silence_frames:
+            return None
+        if self._speech_frames < self.min_speech_frames:
+            self.state.abort_utterance()
+            self._reset()
+            self._sync_capture()
             return None
         generation = self.state.speech_end(self.state.generation, now)
         if generation is None:
@@ -152,6 +166,12 @@ class AudioLoop:
         self._reset()
         self._sync_capture()
 
+    def recover_overflow(self):
+        self._capture_open = False
+        self.state.abort_utterance()
+        self._reset()
+        self._sync_capture()
+
     def _wav(self):
         output = BytesIO()
         with wave.open(output, "wb") as writer:
@@ -165,6 +185,7 @@ class AudioLoop:
         self._frames.clear()
         self._pre_roll.clear()
         self._silence = 0
+        self._speech_frames = 0
         self.wake_detector.reset()
         self.vad.reset()
 

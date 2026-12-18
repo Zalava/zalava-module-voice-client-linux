@@ -114,6 +114,17 @@ class AudioLoopTest(unittest.TestCase):
         self.assertFalse(self.device.opened)
         self.assertEqual(self.loop._frames, [])
 
+    def test_min_speech_frames_discards_transient_click(self):
+        loop = AudioLoop(self.device, self.player, self.detector, self.detector,
+                         silence_frames=1, min_speech_frames=2)
+        loop.enable()
+        loop.connect()
+        loop.frame(frame(1), 0)
+        self.assertIsNone(loop.frame(frame(2), 0.16))
+        self.assertIsNone(loop.frame(frame(0), 0.32))
+        self.assertIs(loop.state.state, State.WAITING)
+        self.assertTrue(self.device.opened)
+
 
 if __name__ == "__main__":
     unittest.main()
