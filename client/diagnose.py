@@ -126,9 +126,10 @@ def inspect_pipewire_graph(entries):
     }
 
 
-def load_pipewire_graph(runner=subprocess.run):
+def load_pipewire_graph(runner=None):
     """Run pw-dump with a short timeout and parse the graph summary."""
-    result = runner(["pw-dump"], capture_output=True, check=True, timeout=4)
+    run = subprocess.run if runner is None else runner
+    result = run(["pw-dump"], capture_output=True, check=True, timeout=4)
     return inspect_pipewire_graph(json.loads(result.stdout))
 
 
