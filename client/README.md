@@ -114,6 +114,17 @@ printf '%s\n' disabled > ~/.config/zalava-voice/mode
 journalctl --user -u zalava-voice.service -f
 ```
 
-WAITING monitors the local wake detector. LISTENING captures the command. PROCESSING and SPEAKING keep capture closed. FOLLOW_UP accepts another utterance without the wake word. MUTED and DISABLED suppress capture. DISCONNECTED retries the connection with a delay. A mute suppresses delayed playback but cannot undo a request already delivered to the host.
+`laptop.py` plays a subtle local wake chime in half-duplex mode (closing the microphone before the chime and keeping it closed during a short settle window) and waits briefly after assistant playback before reopening follow-up capture. Tune or disable these windows via `--post-playback-seconds` (default `0.45`), `--post-wake-seconds` (default `0.2`), `--wake-guard-frames` (default `0`), and `--no-wake-cue`.
+
+To diagnose PipeWire routing and microphone levels strictly in memory (no audio saved to disk, no host/provider requests, no credentials read):
+
+```sh
+python3 setup.py diagnose --graph-only
+python3 setup.py diagnose --seconds 15
+```
+
+If Bluetooth headsets are active as the default source/sink, PipeWire may link `zalava.capture` or `zalava.playback` to the headset instead of the laptop hardware. Check the `capture_inputs` and `playback_outputs` lines and, if needed, pin `target.object` in your local PipeWire echo-cancel config.
+
+WAITING monitors the local wake detector. WAKING plays the local wake chime with capture closed. SETTLING keeps capture closed briefly after a chime or spoken reply so speaker tails do not self-trigger. LISTENING captures the command. PROCESSING and SPEAKING keep capture closed. FOLLOW_UP accepts another utterance without the wake word. MUTED and DISABLED suppress capture. DISCONNECTED retries the connection with a delay. A mute suppresses delayed playback but cannot undo a request already delivered to the host.
 
 Before leaving the endpoint unattended, test the actual wake phrase, microphone range, speaker volume, echo suppression, mute across restart, denial of private requests and revocation. Check each permitted target separately. An accepted provider call does not prove a physical outcome.

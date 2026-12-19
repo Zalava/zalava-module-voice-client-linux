@@ -1,11 +1,12 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
 from audio_loop import AudioLoop
 from client_loop import LaptopClientLoop
-from laptop import Endpoint, read_token, require_echo_nodes
+from laptop import Endpoint, build_client, read_token, require_echo_nodes
 from test_audio_loop import Detector, Player, frame
 from test_client_loop import Capture
 from voice_state import State
@@ -79,3 +80,28 @@ class EndpointTest(unittest.TestCase):
         run.return_value.stdout = b"[]"
         with self.assertRaises(RuntimeError):
             require_echo_nodes()
+
+    def test_build_client_wires_defaults_and_rejects_invalid_timing(self):
+        credential = self.mode.with_name("token")
+        credential.write_text("x" * 43)
+        credential.chmod(0o600)
+        base = dict(origin="https://localhost", room="living-room", credential=credential,
+                    control=self.mode, wake=Path("wake"), mel=Path("mel"),
+                    embedding=Path("embedding"), vad=Path("vad"))
+        with (patch("laptop.OpenWakeWord.from_file"), patch("laptop.SileroVad.from_file"),
+              patch("laptop.SoundDeviceCapture"), patch("laptop.SoundDevicePlayer")):
+            client = build_client(SimpleNamespace(**base))
+            self.addCleanup(client.close)
+            self.assertEqual(client.audio.state.limits.post_playback_seconds, 0.45)
+            self.assertEqual(client.audio.state.limits.post_wake_seconds, 0.2)
+            self.assertIsNotNone(client.audio.wake_cue)
+            no_cue = build_client(SimpleNamespace(**base, no_wake_cue=True, wake_guard_frames=2))
+            self.addCleanup(no_cue.close)
+            self.assertIsNone(no_cue.audio.wake_cue)
+            self.assertEqual(no_cue.audio.wake_guard_frames, 2)
+            with self.assertRaises(ValueError):
+                build_client(SimpleNamespace(**base, post_playback_seconds=-0.1))
+            with self.assertRaises(ValueError):
+                build_client(SimpleNamespace(**base, post_wake_seconds=10.0))
+            with self.assertRaises(ValueError):
+                build_client(SimpleNamespace(**base, wake_guard_frames=25))

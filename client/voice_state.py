@@ -9,6 +9,8 @@ class State(Enum):
     MUTED = auto()
     DISCONNECTED = auto()
     WAITING = auto()
+    WAKING = auto()
+    SETTLING = auto()
     LISTENING = auto()
     PROCESSING = auto()
     SPEAKING = auto()
@@ -21,12 +23,17 @@ class Limits:
     utterance_seconds: float = 20.0
     follow_up_seconds: float = 5.0
     wake_age_seconds: float = 0.5
+    post_playback_seconds: float = 0.0
+    post_wake_seconds: float = 0.0
 
     def __post_init__(self):
         values = (self.start_seconds, self.utterance_seconds,
                   self.follow_up_seconds, self.wake_age_seconds)
         if not all(math.isfinite(value) and value > 0 for value in values):
             raise ValueError("all voice windows must be positive")
+        settle_values = (self.post_playback_seconds, self.post_wake_seconds)
+        if not all(math.isfinite(value) and value >= 0 for value in settle_values):
+            raise ValueError("settle windows must be non-negative")
 
 
 class VoiceState:
@@ -43,6 +50,7 @@ class VoiceState:
         self.deadline = None
         self.speech_started = False
         self.connected = False
+        self._after_settle = None
 
     @property
     def capturing(self):
@@ -53,6 +61,7 @@ class VoiceState:
         self.state = state
         self.deadline = deadline
         self.speech_started = False
+        self._after_settle = None
         return self.generation
 
     def enable(self):
@@ -83,10 +92,21 @@ class VoiceState:
             self._transition(State.WAITING)
         return self.generation
 
-    def wake(self, generation, detected_at, now):
+    def wake(self, generation, detected_at, now, *, with_cue=False):
         if (generation != self.generation or self.state is not State.WAITING
                 or detected_at > now or now - detected_at > self.limits.wake_age_seconds):
             return None
+        if with_cue:
+            return self._transition(State.WAKING)
+        return self._transition(State.LISTENING, now + self.limits.start_seconds)
+
+    def wake_cue_finished(self, generation, now):
+        if generation != self.generation or self.state is not State.WAKING:
+            return None
+        if self.limits.post_wake_seconds > 0:
+            gen = self._transition(State.SETTLING, now + self.limits.post_wake_seconds)
+            self._after_settle = State.LISTENING
+            return gen
         return self._transition(State.LISTENING, now + self.limits.start_seconds)
 
     def speech_start(self, generation, now):
@@ -133,10 +153,21 @@ class VoiceState:
     def playback_finished(self, generation, now):
         if generation != self.generation or self.state is not State.SPEAKING:
             return None
+        if self.limits.post_playback_seconds > 0:
+            gen = self._transition(State.SETTLING, now + self.limits.post_playback_seconds)
+            self._after_settle = State.FOLLOW_UP
+            return gen
         return self._transition(State.FOLLOW_UP, now + self.limits.follow_up_seconds)
 
     def expire(self, now):
         if self.deadline is not None and now >= self.deadline:
+            if self.state is State.SETTLING:
+                target = self._after_settle
+                if target is State.LISTENING:
+                    self._transition(State.LISTENING, now + self.limits.start_seconds)
+                else:
+                    self._transition(State.FOLLOW_UP, now + self.limits.follow_up_seconds)
+                return True
             self._transition(State.WAITING)
             return True
         return False
