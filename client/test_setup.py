@@ -94,6 +94,28 @@ class GuidedSetupTest(unittest.TestCase):
             setup.install(True)
         self.assertEqual("existing", (self.client / "keep").read_text())
 
+    def test_diagnose_invokes_venv_without_touching_pairing_or_mode(self):
+        self.config.mkdir()
+        (self.config / "token").write_text("preserved")
+        (self.config / "mode").write_text("muted\n")
+        with patch.object(setup, "run") as run:
+            with patch("sys.argv", ["setup.py", "diagnose", "--graph-only", "--json"]):
+                self.assertEqual(0, setup.main())
+            args = run.call_args.args
+            self.assertEqual(str(self.client / "venv/bin/python"), args[0])
+            self.assertIn(str(self.client / "diagnose.py"), args)
+            self.assertIn("--graph-only", args)
+            self.assertIn("--json", args)
+            self.assertNotIn("--wake", args)
+            with patch("sys.argv", ["setup.py", "diagnose", "--seconds", "10"]):
+                self.assertEqual(0, setup.main())
+            self.assertIn("--wake", run.call_args.args)
+            self.assertIn(str(self.client / "models/silero.onnx"), run.call_args.args)
+            with patch("sys.argv", ["setup.py", "diagnose", "--seconds", "0"]):
+                self.assertEqual(1, setup.main())
+        self.assertEqual("preserved", (self.config / "token").read_text())
+        self.assertEqual("muted\n", (self.config / "mode").read_text())
+
 
 if __name__ == "__main__":
     unittest.main()

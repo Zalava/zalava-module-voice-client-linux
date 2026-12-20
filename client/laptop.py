@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import signal
@@ -9,13 +10,13 @@ import stat
 import subprocess
 from time import monotonic, sleep
 
-from audio_loop import AudioLoop
+from audio_loop import AudioLoop, default_wake_cue
 from capture import SoundDeviceCapture
 from client_loop import LaptopClientLoop
 from models import OpenWakeWord, SileroVad
 from playback import SoundDevicePlayer
 from room_transport import RoomTransport
-from voice_state import State
+from voice_state import Limits, State, VoiceState
 
 
 def control(path):
@@ -87,26 +88,57 @@ class Endpoint:
             self.previous = current
 
 
+def _non_negative(value, *, maximum, name):
+    if not math.isfinite(value) or not 0 <= value <= maximum:
+        raise ValueError(f"{name} must be between 0 and {maximum}")
+    return value
+
+
 def build_client(args):
+    wake_threshold = getattr(args, "wake_threshold", 0.5)
+    vad_threshold = getattr(args, "vad_threshold", 0.5)
+    silence_frames = getattr(args, "silence_frames", 5)
+    min_speech_frames = getattr(args, "min_speech_frames", 2)
+    post_playback_seconds = _non_negative(
+        getattr(args, "post_playback_seconds", 0.45),
+        maximum=5.0,
+        name="post_playback_seconds",
+    )
+    post_wake_seconds = _non_negative(
+        getattr(args, "post_wake_seconds", 0.2),
+        maximum=5.0,
+        name="post_wake_seconds",
+    )
+    wake_guard_frames = getattr(args, "wake_guard_frames", 0)
+    if not isinstance(wake_guard_frames, int) or not 0 <= wake_guard_frames <= 20:
+        raise ValueError("wake_guard_frames must be an integer between 0 and 20")
+    no_wake_cue = bool(getattr(args, "no_wake_cue", False))
     transport = RoomTransport(args.origin, args.room, read_token(args.credential))
     wake = OpenWakeWord.from_file(
         args.wake,
         melspectrogram=args.mel,
         embedding=args.embedding,
-        threshold=args.wake_threshold,
+        threshold=wake_threshold,
     )
-    vad = SileroVad.from_file(args.vad, threshold=args.vad_threshold)
+    vad = SileroVad.from_file(args.vad, threshold=vad_threshold)
     os.environ["ALSA_CONFIG_PATH"] = str(Path(__file__).with_name("alsa.conf").resolve())
     os.environ.pop("PIPEWIRE_NODE", None)
     os.environ["PIPEWIRE_ALSA"] = "{ node.dont-fallback = true }"
     device = "zalava_aec"
+    state = VoiceState(Limits(
+        post_playback_seconds=post_playback_seconds,
+        post_wake_seconds=post_wake_seconds,
+    ))
     audio = AudioLoop(
         SoundDeviceCapture(device),
         SoundDevicePlayer(device),
         wake,
         vad,
-        silence_frames=args.silence_frames,
-        min_speech_frames=args.min_speech_frames,
+        silence_frames=silence_frames,
+        min_speech_frames=min_speech_frames,
+        wake_cue=None if no_wake_cue else default_wake_cue(),
+        wake_guard_frames=wake_guard_frames,
+        state=state,
     )
     return LaptopClientLoop(audio, transport, enabled=lambda: control(args.control) == "enabled")
 
@@ -121,6 +153,10 @@ def main():
     parser.add_argument("--vad-threshold", type=float, default=0.5)
     parser.add_argument("--silence-frames", type=int, default=5)
     parser.add_argument("--min-speech-frames", type=int, default=2)
+    parser.add_argument("--post-playback-seconds", type=float, default=0.45)
+    parser.add_argument("--post-wake-seconds", type=float, default=0.2)
+    parser.add_argument("--wake-guard-frames", type=int, default=0)
+    parser.add_argument("--no-wake-cue", action="store_true")
     args = parser.parse_args()
     running = True
 

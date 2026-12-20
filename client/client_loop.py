@@ -111,7 +111,11 @@ class LaptopClientLoop:
         self.audio.reply(generation, reply)
 
     def _completed_playback(self):
-        if self.audio.state.state is not State.SPEAKING:
+        state = self.audio.state.state
+        if state not in (State.SPEAKING, State.WAKING):
             return
         if self.audio.player.poll() is True:
-            self.audio.playback_finished(self.audio.state.generation, self.clock())
+            if state is State.WAKING:
+                self.audio.wake_cue_finished(self.audio.state.generation, self.clock())
+            else:
+                self.audio.playback_finished(self.audio.state.generation, self.clock())

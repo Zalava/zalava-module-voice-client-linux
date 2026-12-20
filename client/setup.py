@@ -4,6 +4,7 @@
 import argparse
 import getpass
 import hashlib
+import math
 import os
 from pathlib import Path
 import shutil
@@ -133,6 +134,36 @@ def audio(restart):
         print("Audio configuration installed. Restart PipeWire when it is safe to interrupt audio.")
 
 
+def diagnose(seconds, graph_only, wake_threshold, vad_threshold, as_json):
+    if not math.isfinite(seconds) or not 1.0 <= seconds <= 300.0:
+        raise ValueError("seconds must be between 1 and 300")
+    if not math.isfinite(wake_threshold) or not 0 < wake_threshold <= 1:
+        raise ValueError("wake threshold must be greater than zero and at most one")
+    if not math.isfinite(vad_threshold) or not 0 < vad_threshold <= 1:
+        raise ValueError("vad threshold must be greater than zero and at most one")
+    python = CLIENT / "venv/bin/python"
+    script = CLIENT / "diagnose.py"
+    command = [
+        str(python), "-B", str(script),
+        "--seconds", str(seconds),
+        "--wake-threshold", str(wake_threshold),
+        "--vad-threshold", str(vad_threshold),
+    ]
+    if graph_only:
+        command.append("--graph-only")
+    else:
+        models = CLIENT / "models"
+        command.extend([
+            "--wake", str(models / "wake.onnx"),
+            "--mel", str(models / "melspectrogram.onnx"),
+            "--embedding", str(models / "embedding_model.onnx"),
+            "--vad", str(models / "silero.onnx"),
+        ])
+    if as_json:
+        command.append("--json")
+    run(*command)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
@@ -144,6 +175,12 @@ def main():
     pairing.add_argument("--certificate", help="trusted server certificate for a private HTTPS endpoint")
     audio_parser = sub.add_parser("audio", help="install echo-cancellation configuration")
     audio_parser.add_argument("--restart", action="store_true", help="restart audio services now")
+    diag = sub.add_parser("diagnose", help="inspect PipeWire routing and optional in-memory mic scores")
+    diag.add_argument("--seconds", type=float, default=15.0)
+    diag.add_argument("--graph-only", action="store_true")
+    diag.add_argument("--wake-threshold", type=float, default=0.5)
+    diag.add_argument("--vad-threshold", type=float, default=0.5)
+    diag.add_argument("--json", action="store_true")
     for name in ("enable", "mute", "disable", "start", "status"):
         sub.add_parser(name)
     args = parser.parse_args()
@@ -157,6 +194,8 @@ def main():
             pair(args.origin, args.room, args.certificate, token)
         elif args.action == "audio":
             audio(args.restart)
+        elif args.action == "diagnose":
+            diagnose(args.seconds, args.graph_only, args.wake_threshold, args.vad_threshold, args.json)
         elif args.action == "start":
             run("systemctl", "--user", "enable", "--now", "zalava-voice.service")
         elif args.action == "status":

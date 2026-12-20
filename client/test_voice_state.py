@@ -73,6 +73,48 @@ class VoiceStateTest(unittest.TestCase):
     def test_limits_must_be_positive(self):
         with self.assertRaises(ValueError):
             Limits(follow_up_seconds=0)
+        with self.assertRaises(ValueError):
+            Limits(post_playback_seconds=-0.1)
+        with self.assertRaises(ValueError):
+            Limits(post_wake_seconds=float("nan"))
+
+    def test_wake_cue_and_settle_windows_keep_capture_closed(self):
+        voice = VoiceState(Limits(3, 10, 4, 0.5, post_playback_seconds=0.5, post_wake_seconds=0.25))
+        voice.reconnect()
+        waiting = voice.enable()
+        waking = voice.wake(waiting, 1.0, 1.0, with_cue=True)
+        self.assertIs(voice.state, State.WAKING)
+        self.assertFalse(voice.capturing)
+        self.assertIsNone(voice.wake_cue_finished(waiting, 1.1))
+        settling = voice.wake_cue_finished(waking, 1.1)
+        self.assertIs(voice.state, State.SETTLING)
+        self.assertFalse(voice.capturing)
+        self.assertFalse(voice.expire(1.3))
+        self.assertTrue(voice.expire(1.35))
+        self.assertIs(voice.state, State.LISTENING)
+        self.assertTrue(voice.capturing)
+        self.assertTrue(voice.speech_start(voice.generation, 1.4))
+        processing = voice.speech_end(voice.generation, 2.0)
+        speaking = voice.play(processing)
+        self.assertIsNotNone(voice.playback_finished(speaking, 3.0))
+        self.assertIs(voice.state, State.SETTLING)
+        self.assertFalse(voice.capturing)
+        self.assertFalse(voice.expire(3.49))
+        self.assertTrue(voice.expire(3.5))
+        self.assertIs(voice.state, State.FOLLOW_UP)
+        self.assertTrue(voice.capturing)
+        # Mute aborts WAKING and SETTLING cleanly.
+        voice.expire(10.0)
+        waking = voice.wake(voice.generation, 10.0, 10.0, with_cue=True)
+        voice.mute()
+        self.assertIs(voice.state, State.MUTED)
+        self.assertIsNone(voice.wake_cue_finished(waking, 10.1))
+        voice.unmute()
+        waking = voice.wake(voice.generation, 11.0, 11.0, with_cue=True)
+        voice.wake_cue_finished(waking, 11.1)
+        voice.disconnect()
+        self.assertIs(voice.state, State.DISCONNECTED)
+        self.assertFalse(voice.expire(12.0))
 
 
 if __name__ == "__main__":
