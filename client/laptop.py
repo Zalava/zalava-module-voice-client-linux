@@ -94,8 +94,24 @@ def _non_negative(value, *, maximum, name):
     return value
 
 
+def read_wake_threshold(path):
+    try:
+        value = path.read_text(encoding="ascii").strip()
+    except FileNotFoundError:
+        return 0.5
+    score = float(value)
+    if not math.isfinite(score) or not 0 < score <= 1:
+        raise ValueError("wake threshold must be greater than zero and at most one")
+    return score
+
+
 def build_client(args):
-    wake_threshold = getattr(args, "wake_threshold", 0.5)
+    cli_threshold = getattr(args, "wake_threshold", None)
+    wake_threshold = (
+        read_wake_threshold(args.control.with_name("wake-threshold"))
+        if cli_threshold is None
+        else cli_threshold
+    )
     vad_threshold = getattr(args, "vad_threshold", 0.5)
     silence_frames = getattr(args, "silence_frames", 5)
     min_speech_frames = getattr(args, "min_speech_frames", 2)
@@ -149,7 +165,7 @@ def main():
     parser.add_argument("--room", required=True)
     for name in ("credential", "control", "wake", "mel", "embedding", "vad"):
         parser.add_argument("--" + name, type=Path, required=True)
-    parser.add_argument("--wake-threshold", type=float, default=0.5)
+    parser.add_argument("--wake-threshold", type=float, default=None)
     parser.add_argument("--vad-threshold", type=float, default=0.5)
     parser.add_argument("--silence-frames", type=int, default=5)
     parser.add_argument("--min-speech-frames", type=int, default=2)
