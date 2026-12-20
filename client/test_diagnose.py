@@ -58,7 +58,7 @@ class DiagnoseTest(unittest.TestCase):
             {
                 "id": 10,
                 "type": "PipeWire:Interface:Metadata",
-                "info": {"props": {"metadata.name": "default"}},
+                "props": {"metadata.name": "default"},
                 "metadata": [
                     {"key": "default.audio.source", "value": {"name": "bluez_input.00:11:22"}},
                     {"key": "default.audio.sink", "value": {"name": "bluez_output.00:11:22"}},
@@ -107,6 +107,35 @@ class DiagnoseTest(unittest.TestCase):
     def test_inspect_pipewire_graph_warns_when_echo_nodes_missing(self):
         graph = diagnose.inspect_pipewire_graph([])
         self.assertTrue(any("Missing required" in warning for warning in graph["warnings"]))
+
+    def test_configured_only_bluetooth_default_does_not_warn(self):
+        entries = [
+            {
+                "id": 47,
+                "type": "PipeWire:Interface:Metadata",
+                "props": {"metadata.name": "default"},
+                "metadata": [
+                    {"key": "default.configured.audio.source", "value": {"name": "bluez_input.00:11:22"}},
+                    {"key": "default.configured.audio.sink", "value": {"name": "bluez_output.00:11:22"}},
+                    {"key": "default.audio.source", "value": {"name": "alsa_input.internal"}},
+                    {"key": "default.audio.sink", "value": {"name": "alsa_output.internal"}},
+                ],
+            },
+            {
+                "id": 38,
+                "type": "PipeWire:Interface:Node",
+                "info": {"state": "suspended", "props": {"node.name": "zalava.source", "media.class": "Audio/Source"}},
+            },
+            {
+                "id": 39,
+                "type": "PipeWire:Interface:Node",
+                "info": {"state": "suspended", "props": {"node.name": "zalava.sink", "media.class": "Audio/Sink"}},
+            },
+        ]
+        graph = diagnose.inspect_pipewire_graph(entries)
+        self.assertEqual(graph["defaults"]["default.configured.audio.source"], "bluez_input.00:11:22")
+        self.assertEqual(graph["defaults"]["default.audio.source"], "alsa_input.internal")
+        self.assertEqual(graph["warnings"], [])
 
     def test_analyze_frame_computes_silence_level_and_clipping(self):
         silence = diagnose.analyze_frame(bytes(FRAME_BYTES))

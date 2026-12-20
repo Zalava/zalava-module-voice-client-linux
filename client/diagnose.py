@@ -66,7 +66,8 @@ def inspect_pipewire_graph(entries):
                     "channels": props.get("audio.channels"),
                 }
         elif entry_type == "PipeWire:Interface:Metadata":
-            if props.get("metadata.name") == "default":
+            meta_props = entry.get("props") or props
+            if meta_props.get("metadata.name") == "default":
                 for item in entry.get("metadata") or []:
                     key = item.get("key")
                     if key in {
@@ -105,9 +106,13 @@ def inspect_pipewire_graph(entries):
     if missing:
         warnings.append("Missing required PipeWire echo-cancel nodes: " + ", ".join(missing))
 
+    active_defaults = [
+        defaults.get("default.audio.source"),
+        defaults.get("default.audio.sink"),
+    ]
     bluetooth_refs = sorted({
         value
-        for value in list(defaults.values()) + capture_inputs + playback_outputs
+        for value in active_defaults + capture_inputs + playback_outputs
         if isinstance(value, str) and "bluez_" in value
     })
     if bluetooth_refs:
